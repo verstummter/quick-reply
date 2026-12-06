@@ -17,7 +17,7 @@ These need things Sunbird doesn't give plugins yet:
 
 ## Install
 
-Desktop only (Windows, Linux or macOS). It needs a Sunbird that lets plugins use the arrow keys as shortcuts, which isn't released yet ([sunbird#499](https://github.com/sunbird-tools/sunbird/pull/499)). On older builds it loads but tells you the shortcuts aren't available.
+Needs Sunbird 0.7.0 or newer, on desktop (Windows, Linux or macOS). Older builds refuse to load it.
 
 In Discord go to Settings → Sunbird, choose to install a plugin from a URL and paste:
 

@@ -177,14 +177,18 @@ struct QuickReply;
    settings: Options,
    grants: [discord_write],
    description: "Reply to messages from the keyboard with Ctrl+Up and Ctrl+Down, like QuickReply",
-   version: "0.1.0",
+   version: "0.1.1",
    author: "verstummter",
+   // 0.7.0, the first Sunbird that takes arrow keys as shortcuts and draws the reply bar
+   // straight after a plugin sets it.
+   min_sunbird: "2026.12.06.0103",
 )]
 impl Plugin for QuickReply {
    async fn init() -> Result<(), String> {
-      let held = hold(Hook::Older, "ArrowUp") & hold(Hook::Newer, "ArrowDown");
+      let held = hold(Hook::Older, "up") & hold(Hook::Newer, "down");
       if !held {
-         // Sunbird builds before arrow keys could be shortcuts refuse them as invalid.
+         // Without Sunbird's GPUI key hook, which Discord updates can take away, shortcuts are
+         // letters and digits only.
          toast("Quick Reply needs a newer Sunbird for its Ctrl+Up and Ctrl+Down shortcuts.");
       }
       Ok(())
