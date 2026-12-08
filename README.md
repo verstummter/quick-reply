@@ -5,6 +5,7 @@ A [Sunbird](https://github.com/sunbird-tools/sunbird) plugin to pick the message
 - **Ctrl+↑** replies to the newest message in the open channel, and each press after that moves the reply one message up
 - **Ctrl+↓** moves it back down, and on the newest message it cancels the reply
 - if you started a reply yourself, the shortcuts carry on from that message
+- the message you're replying to gets a blurple tint, straight away on each press (Discord's own highlight often shows late or not at all)
 - pings the author by default (never on your own messages), and the toggle in the reply bar still works
 
 ## Not possible yet
@@ -12,7 +13,7 @@ A [Sunbird](https://github.com/sunbird-tools/sunbird) plugin to pick the message
 These need things Sunbird doesn't give plugins yet:
 
 - editing your messages with Ctrl+Shift+↑/↓
-- highlighting the message you're replying to, and scrolling to it when it's off screen
+- scrolling to the message you're replying to when it's off screen
 - going further up than the messages Discord has loaded for the channel
 
 ## Install

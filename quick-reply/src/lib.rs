@@ -2,15 +2,21 @@
 //! to the newest message in the open channel and each press after that to the one above it,
 //! Ctrl+Down goes back down, and past the newest message it cancels the reply.
 //!
-//! Desktop Discord only takes replies here. Editing with Ctrl+Shift+Up/Down, and scrolling to the
-//! message, need the chat pane, which Sunbird doesn't reach from a shortcut yet.
+//! The message being replied to gets a blurple tint. Editing with Ctrl+Shift+Up/Down needs
+//! Discord's message editor, which plugins can't open.
 
-use std::cell::RefCell;
+use std::cell::{
+   Cell,
+   RefCell,
+};
 
 use exports::sunbird::plugin::ui_handler::Event;
 use sunbird::plugin::{
    discord_write,
-   host::current_user,
+   host::{
+      current_user,
+      sleep,
+   },
    json::{
       Kind,
       Value,
@@ -21,13 +27,17 @@ use sunbird::plugin::{
    },
    types::Place,
    ui::{
+      Decorator,
       Mounted,
+      Rendered,
       Shortcut,
       add_shortcut,
       current_place,
+      decorate,
       toast,
    },
 };
+use sunbird_sdk::Decoration;
 
 #[derive(sunbird_sdk::Settings)]
 struct Options {
@@ -45,11 +55,56 @@ struct Options {
 enum Hook {
    Older,
    Newer,
+   Marker,
 }
+
+/// Discord's blurple.
+const TINT: u32 = 0xFF58_65F2;
+/// How often a reply picked here is checked, to drop its tint once it's sent or cancelled.
+const WATCH_MS: u32 = 1000;
 
 thread_local! {
    /// The shortcuts, held for as long as the plugin runs.
    static SHORTCUTS: RefCell<Vec<Mounted>> = const { RefCell::new(Vec::new()) };
+   static MARKER: RefCell<Option<Decorator>> = const { RefCell::new(None) };
+   /// The message the tint is on.
+   static MARKED: Cell<Option<u64>> = const { Cell::new(None) };
+   /// Bumped for each pick, so only the newest one's watch keeps running.
+   static PICK: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Moves the tint to `id`.
+fn mark(id: Option<u64>) {
+   let old = MARKED.replace(id);
+   if old == id {
+      return;
+   }
+   MARKER.with_borrow(|marker| {
+      if let Some(marker) = marker {
+         for changed in [old, id].into_iter().flatten() {
+            marker.invalidate(Some(changed));
+         }
+      }
+   });
+}
+
+/// Follows the reply bar until the reply is sent, cancelled or replaced, and moves the tint with
+/// it.
+async fn watch(channel: u64, pick: u64) {
+   loop {
+      sleep(WATCH_MS).await;
+      if PICK.get() != pick {
+         return;
+      }
+      let current = replying_to(channel).await;
+      if PICK.get() != pick {
+         return;
+      }
+      mark(current);
+      if current.is_none() {
+         return;
+      }
+   }
 }
 
 /// A message that can be replied to: sent, so it has its real id.
@@ -130,7 +185,11 @@ async fn step(older: bool, place: Place) {
    if current.is_none() && !older {
       return;
    }
-   let reply = match next(at, messages.len(), older).map(|at| &messages[at]) {
+   let target = next(at, messages.len(), older).map(|at| &messages[at]);
+   let pick = PICK.get() + 1;
+   PICK.set(pick);
+   mark(target.map(|message| message.id));
+   let reply = match target {
       Some(message) => {
          let own = current_user() == Some(message.author);
          format!(
@@ -148,6 +207,9 @@ async fn step(older: bool, place: Place) {
       format!(r#"{{"channel_id":"{channel}","reply":{reply}}}"#),
    )
    .await;
+   if target.is_some() {
+      watch(channel, pick).await;
+   }
 }
 
 fn hold(hook: Hook, key: &str) -> bool {
@@ -177,7 +239,7 @@ struct QuickReply;
    settings: Options,
    grants: [discord_write],
    description: "Reply to messages from the keyboard with Ctrl+Up and Ctrl+Down, like QuickReply",
-   version: "0.1.1",
+   version: "0.2.0",
    author: "verstummter",
    // 0.7.0, the first Sunbird that takes arrow keys as shortcuts and draws the reply bar
    // straight after a plugin sets it.
@@ -186,6 +248,10 @@ struct QuickReply;
 impl Plugin for QuickReply {
    async fn init() -> Result<(), String> {
       let held = hold(Hook::Older, "up") & hold(Hook::Newer, "down");
+      match decorate(Hook::Marker.into(), Decoration::MessageContent.name(), 0) {
+         Ok(marker) => MARKER.set(Some(marker)),
+         Err(err) => write(Level::Warn, &format!("tint: {}", err.name())),
+      }
       if !held {
          // Without Sunbird's GPUI key hook, which Discord updates can take away, shortcuts are
          // letters and digits only.
@@ -197,9 +263,18 @@ impl Plugin for QuickReply {
    async fn setting_changed(_key: OptionsKey, _options: Options) {}
 
    async fn ui_event(tag: Hook, event: Event, place: Place) {
-      if matches!(event, Event::Press) {
+      if matches!(event, Event::Press) && tag != Hook::Marker {
          step(tag == Hook::Older, place).await;
       }
+   }
+
+   fn render(_tag: Hook, id: u64) -> Option<Rendered> {
+      (MARKED.get() == Some(id)).then(|| {
+         Rendered {
+            pieces: Vec::new(),
+            tint:   Some(TINT),
+         }
+      })
    }
 }
 
