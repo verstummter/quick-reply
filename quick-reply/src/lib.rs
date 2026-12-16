@@ -71,6 +71,8 @@ thread_local! {
    static MARKED: Cell<Option<u64>> = const { Cell::new(None) };
    /// Bumped for each pick, so only the newest one's watch keeps running.
    static PICK: Cell<u64> = const { Cell::new(0) };
+   /// Set once Discord refuses a command, which it does for all of them from 2.0.101321.
+   static REFUSED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Moves the tint to `id`.
@@ -118,13 +120,30 @@ fn id(value: &Value, key: &str) -> Option<u64> {
 }
 
 async fn command(name: &str, args: String) -> Option<Value> {
+   if REFUSED.get() {
+      return None;
+   }
    match discord_write::command(name.to_owned(), args).await {
       Ok(reply) => Value::parse(&reply),
       Err(err) => {
-         write(Level::Warn, &format!("{name}: {err}"));
+         refused(name, &err);
          None
       },
    }
+}
+
+/// Turns the shortcuts off the first time Discord refuses a command, rather than failing on
+/// every press. Discord 2.0.101321 dropped the commands this plugin reads and sets replies
+/// through.
+fn refused(name: &str, err: &str) {
+   if REFUSED.replace(true) {
+      return;
+   }
+   write(Level::Warn, &format!("{name}: {err}, turning the shortcuts off"));
+   SHORTCUTS.with_borrow_mut(Vec::clear);
+   PICK.set(PICK.get() + 1);
+   mark(None);
+   toast("Quick Reply doesn't work on this Discord build yet, so its shortcuts are off.");
 }
 
 /// The channel's loaded messages that can be replied to, oldest first.
@@ -176,6 +195,9 @@ fn next(at: Option<usize>, count: usize, older: bool) -> Option<usize> {
 }
 
 async fn step(older: bool, place: Place) {
+   if REFUSED.get() {
+      return;
+   }
    let Some(channel) = place.channel.or_else(|| current_place().channel) else {
       return;
    };
@@ -239,7 +261,7 @@ struct QuickReply;
    settings: Options,
    grants: [discord_write],
    description: "Reply to messages from the keyboard with Ctrl+Up and Ctrl+Down, like QuickReply",
-   version: "0.2.0",
+   version: "0.2.1",
    author: "verstummter",
    // 0.7.0, the first Sunbird that takes arrow keys as shortcuts and draws the reply bar
    // straight after a plugin sets it.

@@ -8,6 +8,10 @@ A [Sunbird](https://github.com/sunbird-tools/sunbird) plugin to pick the message
 - the message you're replying to gets a blurple tint, straight away on each press (Discord's own highlight often shows late or not at all)
 - pings the author by default (never on your own messages), and the toggle in the reply bar still works
 
+## Discord 2.0.101321 and newer
+
+Discord 2.0.101321 removed the commands this plugin uses to read messages and set the reply bar. On those builds it shows a toast and turns its shortcuts off. Older Discord builds work as before.
+
 ## Not possible yet
 
 These need things Sunbird doesn't give plugins yet:
@@ -18,7 +22,7 @@ These need things Sunbird doesn't give plugins yet:
 
 ## Install
 
-Needs Sunbird 0.7.0 or newer, on desktop (Windows, Linux or macOS). Older builds refuse to load it.
+Needs Sunbird 0.7.0 or newer, on desktop (Windows, Linux or macOS). Older builds refuse to load it. Sunbird 0.8.2 refuses it too, so update to 0.8.3 or newer.
 
 In Discord go to Settings → Sunbird, choose to install a plugin from a URL and paste:
 
