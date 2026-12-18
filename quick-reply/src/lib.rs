@@ -5,6 +5,8 @@
 //! The message being replied to gets a blurple tint. Editing with Ctrl+Shift+Up/Down needs
 //! Discord's message editor, which plugins can't open.
 
+mod update;
+
 use std::cell::{
    Cell,
    RefCell,
@@ -15,6 +17,7 @@ use sunbird::plugin::{
    discord_write,
    host::{
       current_user,
+      defer,
       sleep,
    },
    json::{
@@ -56,6 +59,7 @@ enum Hook {
    Older,
    Newer,
    Marker,
+   Update,
 }
 
 /// Discord's blurple.
@@ -259,9 +263,9 @@ struct QuickReply;
    platform: "desktop",
    tags: Hook,
    settings: Options,
-   grants: [discord_write],
+   grants: [discord_write, http],
    description: "Reply to messages from the keyboard with Ctrl+Up and Ctrl+Down, like QuickReply",
-   version: "0.2.1",
+   version: "0.2.2",
    author: "verstummter",
    // 0.7.0, the first Sunbird that takes arrow keys as shortcuts and draws the reply bar
    // straight after a plugin sets it.
@@ -279,13 +283,18 @@ impl Plugin for QuickReply {
          // letters and digits only.
          toast("Quick Reply needs a newer Sunbird for its Ctrl+Up and Ctrl+Down shortcuts.");
       }
+      defer(Hook::Update.into(), 0);
       Ok(())
+   }
+
+   async fn deferred(_tag: Hook, _id: u64) {
+      update::check("quick-reply", "Quick Reply").await;
    }
 
    async fn setting_changed(_key: OptionsKey, _options: Options) {}
 
    async fn ui_event(tag: Hook, event: Event, place: Place) {
-      if matches!(event, Event::Press) && tag != Hook::Marker {
+      if matches!(event, Event::Press) && matches!(tag, Hook::Older | Hook::Newer) {
          step(tag == Hook::Older, place).await;
       }
    }

@@ -24,7 +24,9 @@ These need things Sunbird doesn't give plugins yet:
 
 Needs Sunbird 0.7.0 or newer, on desktop (Windows, Linux or macOS). Older builds refuse to load it. Sunbird 0.8.2 refuses it too, so update to 0.8.3 or newer.
 
-In Discord go to Settings → Sunbird, choose to install a plugin from a URL and paste:
+On Sunbird 0.7.2 or newer, go to Settings → Sunbird in Discord, choose Add Repository and enter `verstummter/sunbird-plugins`, then install Quick Reply from it. Sunbird then offers its updates.
+
+Or install it from a URL and paste:
 
 ```
 https://raw.githubusercontent.com/verstummter/quick-reply/main/quick-reply.wasm
@@ -37,6 +39,7 @@ Ping by default.
 ## Permissions
 
 - `discord-write`: runs Discord's own `get_messages`, `get_pending_reply` and `set_pending_reply` commands on your client, to read the open channel's messages and set the reply bar. Sunbird only hands its client commands to plugins with this permission. The plugin never sends requests to Discord's API.
+- `http`: reads the version list in [verstummter/sunbird-plugins](https://github.com/verstummter/sunbird-plugins) once per start, to tell you when a newer version is out
 
 ## Building
 
